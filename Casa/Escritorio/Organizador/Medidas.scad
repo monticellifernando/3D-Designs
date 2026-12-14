@@ -1,6 +1,6 @@
 // Este arrchivo define las medidas que los demás importan
 //
-D_Palo = 29; // El diámetro del palo de madera
+D_Palo = 24; // El diámetro del palo de madera
 
 Alto = 100; // El alto del organizador (Z)
             

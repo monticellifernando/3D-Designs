@@ -23,15 +23,14 @@ module SoporteSolido(){
 }
 
 
-
 module Soporte(){
 
     difference(){
         SoporteSolido();
      
         for ( i = [0 : N_Palos -1] ){
-            translate([0, -Prof/2+DistanciaAlBorde + (D_Palo + EntrePalos)*( i+1/2 ), -Espesor])
-            rotate([0,90,0]) cylinder(d=D_Palo,Ancho+1, center=true);
+            translate([Espesor, -Prof/2+DistanciaAlBorde + (D_Palo + EntrePalos)*( i+1/2 ), -Espesor])
+            rotate([0,90,0]) cylinder(d=D_Palo,Ancho, center=true);
         }
 
         // Un Cubo tal que haga un sacabocado de modo que quede el fondo, la base y los laterales del espesor
