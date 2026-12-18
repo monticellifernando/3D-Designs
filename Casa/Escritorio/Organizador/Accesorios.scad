@@ -185,7 +185,10 @@ Joy2_Ancho      = 30;    // Ancho (X): tiene que entrar entre las empuñaduras
 Joy2_Angulo     = 30;    // Inclinación de la rampa respecto de la horizontal
 Joy2_Rampa      = 45;    // Largo de la rampa
 Joy2_Alto       = 30;    // Alto de la parte baja (adelante) sobre los palos
-Joy2_Redondeo   = 3;
+Joy2_Placa      = 4;     // Espesor de la rampa
+Joy2_Col_Base   = 18;    // Ancho (Y) de la columna abajo
+Joy2_Col_Arriba = 10;    // Ancho (Y) de la columna arriba
+Joy2_Acuerdo    = 6;     // Radio de los acuerdos columna-base y columna-rampa
 Joy2_Labio_Del  = 8;     // Lengüeta de abajo/adelante (alto, perpendicular a la rampa)
 Joy2_Labio_Tra  = 5;     // Lengüeta de arriba/atrás (0 = sin lengüeta)
 Joy2_Labio_Esp  = 3;     // Espesor de las lengüetas
@@ -211,24 +214,33 @@ module PerfilClipPalos(){
 module PerfilJoystickDiagonal(){
     run  = Joy2_Rampa*cos(Joy2_Angulo);
     rise = Joy2_Rampa*sin(Joy2_Angulo);
-    y0 = Joy2_Yc - run/2;  y1 = Joy2_Yc + run/2;
+    y0 = Joy2_Yc - run/2;
+    zf = Joy2_Top + Joy2_Alto;          // borde de adelante de la rampa
+    zc = zf + rise/2;                   // rampa en el eje de la columna
     union(){
         PerfilClipPalos();
-        offset(r = -Joy2_Redondeo) offset(delta = Joy2_Redondeo)   // acuerdo con el clip
+        difference(){
+        offset(r = -Joy2_Acuerdo) offset(delta = Joy2_Acuerdo)   // acuerdos en las uniones
         union(){
-            // tapa plana del clip para pegar la cuña
+            // tapa del clip
             translate([Joy2_Y(Joy2_Primero), Joy2_Top - 3])
                 square([Joy2_Y(Joy2_Primero + Joy2_Palos - 1) - Joy2_Y(Joy2_Primero), 3]);
-            offset(r = Joy2_Redondeo) offset(delta = -Joy2_Redondeo)  // cantos redondeados
-                polygon([[y0, Joy2_Top - 3], [y1, Joy2_Top - 3],
-                         [y1, Joy2_Top + Joy2_Alto + rise], [y0, Joy2_Top + Joy2_Alto]]);
-            // Lengüetas, perpendiculares a la rampa
-            translate([y0, Joy2_Top + Joy2_Alto]) rotate(Joy2_Angulo)
+            // columna (un poco más ancha abajo)
+            polygon([[Joy2_Yc - Joy2_Col_Base/2, Joy2_Top - 3], [Joy2_Yc + Joy2_Col_Base/2, Joy2_Top - 3],
+                     [Joy2_Yc + Joy2_Col_Arriba/2, zc - 1], [Joy2_Yc - Joy2_Col_Arriba/2, zc - 1]]);
+            // rampa + lengüetas, en coordenadas de la rampa
+            translate([y0, zf]) rotate(Joy2_Angulo)
                 offset(r = 1) offset(delta = -1) {
-                    translate([0, -2]) square([Joy2_Labio_Esp, Joy2_Labio_Del + 2]);
+                    translate([0, -Joy2_Placa]) square([Joy2_Rampa, Joy2_Placa]);
+                    translate([0, -Joy2_Placa]) square([Joy2_Labio_Esp, Joy2_Labio_Del + Joy2_Placa]);
                     if (Joy2_Labio_Tra > 0)
-                        translate([Joy2_Rampa - Joy2_Labio_Esp, -2]) square([Joy2_Labio_Esp, Joy2_Labio_Tra + 2]);
+                        translate([Joy2_Rampa - Joy2_Labio_Esp, -Joy2_Placa])
+                            square([Joy2_Labio_Esp, Joy2_Labio_Tra + Joy2_Placa]);
                 }
+        }
+        // Todo lo que asome sobre la cara de apoyo se recorta: la rampa queda plana
+        translate([y0, zf]) rotate(Joy2_Angulo)
+            translate([Joy2_Labio_Esp, 0]) square([Joy2_Rampa - 2*Joy2_Labio_Esp, 100]);
         }
     }
 }
