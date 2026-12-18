@@ -6,7 +6,6 @@ $fn=50;
 
 
 include<Medidas.scad>;
-//include<SoporteLateral.scad>;
 
 Ancho=20;
 module AgarreSolido(){
@@ -37,6 +36,6 @@ module AgarreClip(){
     }
 }
 
-AgarreClip();
+// AgarreClip();
 //translate([5,0,-Espesor])
 
