@@ -29,7 +29,7 @@ module Soporte(){
         SoporteSolido();
      
         for ( i = [0 : N_Palos -1] ){
-            translate([Espesor, -Prof/2+DistanciaAlBorde + (D_Palo + EntrePalos)*( i+1/2 ), -Espesor])
+            translate([Espesor, -Prof/2+ (D_Palo + EntrePalos)*( i+1/2 ), -Espesor])
             rotate([0,90,0]) cylinder(d=D_Palo,Ancho, center=true);
         }
 

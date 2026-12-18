@@ -21,6 +21,6 @@ N_Palos = ceil ((Prof ) / D_Palo) -1;
 
 EntrePalos = (Prof - N_Palos*D_Palo ) / (N_Palos);
 
-DistanciaAlBorde = (Prof - N_Palos*D_Palo - N_Palos*EntrePalos )/2;
-
+DistanciaAlBorde = (Prof - N_Palos*D_Palo - (N_Palos-1)*EntrePalos )/2;
+echo(DistanciaAlBorde);
 
