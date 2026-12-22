@@ -20,6 +20,7 @@ Cajon_Frente   = 2.4;  // Espesor del frente
 Tirador_Ancho  = 40;
 Tirador_Sale   = 10;   // Cuánto sobresale hacia adelante
 Tirador_Esp    = 2.5;
+Cajon_Traba    = false; // true = traba suave al cerrar (misma lengüeta del estante)
 Cajon_Divisiones = 0;  // Separadores internos a lo ancho (0 = ninguno)
 
 Cajon_X = Ancho_Modulo - 2*Cajon_Holg_Lat;
@@ -30,8 +31,9 @@ echo(str("Cajón: ", Cajon_X, " x ", Placa_Y, " x ", Cajon_Alto,
 
 module Cajon(){
     y0 = -Lat_MedioY;
-    // Placa-corredera (misma que el estante)
-    translate([-Placa_X/2, y0, 0]) cube([Placa_X, Placa_Y, Estante_Esp]);
+    // Placa-corredera (misma que el estante). Con Cajon_Traba = true queda
+    // un "click" suave en la posición cerrada.
+    PlacaCorredera(Cajon_Traba);
     // Caja
     difference(){
         translate([-Cajon_X/2, y0, 0]) cube([Cajon_X, Placa_Y, Cajon_Alto]);

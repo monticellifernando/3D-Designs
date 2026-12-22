@@ -13,6 +13,7 @@ $fn=60;
 // adelante = -Y. Para ponerlo en el ensamble bajar Espesor en Z.
 
 include<Medidas.scad>;
+use<AgarrePalos.scad>;   // clip reutilizable para N palos
 
 // ---------- Clip ----------
 Clip_Tope  = D_Palo/2 + Espesor + 0.5;   // Z de la cara de arriba del clip (14.5)
@@ -176,7 +177,7 @@ module Portalapices(){
 // la cuña, así no se resbala. Las empuñaduras apoyan en los palos.
 // El clip abraza sólo Joy2_Palos palos (de Joy2_Primero en adelante) y
 // hace "click" por debajo del centro de los palos.
-Joy2_Palos      = 2;     // Cuántos palos abraza
+Joy2_Palos      = 2;     // Cuántos palos abraza (el clip viene de AgarrePalos.scad)
 Joy2_Primero    = 2;     // Índice del primer palo (0 = el de adelante)
 Joy2_Pared      = 1.6;   // Pared del clip: tiene que entrar en la luz entre palos (EntrePalos)
 Joy2_Holg       = 0.3;   // Juego radial alrededor del palo
@@ -193,20 +194,8 @@ Joy2_Labio_R    = 12;    // Radio interior de la lengüeta de adelante (cuarto d
 Joy2_Labio_Esp  = 3;     // Espesor de la lengüeta
 // La rampa útil va desde la lengüeta hasta la punta de atrás (Joy2_Rampa).
 
-function Joy2_Y(i) = -Prof/2 + (D_Palo + EntrePalos)*(i + 1/2);
-Joy2_Yc  = (Joy2_Y(Joy2_Primero) + Joy2_Y(Joy2_Primero + Joy2_Palos - 1))/2;
-Joy2_Ri  = D_Palo/2 + Joy2_Holg;
-Joy2_Top = Joy2_Ri + Joy2_Pared;   // Z de la cara de arriba del clip
-
-module PerfilClipPalos(){
-    difference(){
-        hull() for (i=[Joy2_Primero : Joy2_Primero + Joy2_Palos - 1])
-            translate([Joy2_Y(i), 0]) circle(r = Joy2_Ri + Joy2_Pared);
-        hull() for (i=[Joy2_Primero : Joy2_Primero + Joy2_Palos - 1])
-            translate([Joy2_Y(i), 0]) circle(r = Joy2_Ri);
-        translate([-Prof, Joy2_Corte - 2*Prof]) square([2*Prof, 2*Prof]);
-    }
-}
+Joy2_Yc  = AP_Centro(Joy2_Primero, Joy2_Palos);   // centro del clip en Y
+Joy2_Top = AP_Tope(Joy2_Palos, Joy2_Holg, Joy2_Pared);   // Z de la cara de arriba del clip
 
 // Lengüeta en cuarto de círculo (coordenadas de la rampa: u a lo largo, v hacia arriba)
 module LabioCurvo(){
@@ -225,27 +214,20 @@ module PerfilJoystickDiagonal(){
     zf = Joy2_Top + Joy2_Alto;          // borde de adelante de la rampa
     zc = zf + rise/2;                   // rampa en el eje de la columna
     union(){
-        PerfilClipPalos();
         difference(){
-            offset(r = -Joy2_Acuerdo) offset(delta = Joy2_Acuerdo)   // acuerdos en las uniones
-            union(){
-                // tapa del clip
-                translate([Joy2_Y(Joy2_Primero), Joy2_Top - 3])
-                    square([Joy2_Y(Joy2_Primero + Joy2_Palos - 1) - Joy2_Y(Joy2_Primero), 3]);
-                // columna (un poco más ancha abajo)
-                polygon([[Joy2_Yc - Joy2_Col_Base/2, Joy2_Top - 3], [Joy2_Yc + Joy2_Col_Base/2, Joy2_Top - 3],
-                         [Joy2_Yc + Joy2_Col_Arriba/2, zc - 1], [Joy2_Yc - Joy2_Col_Arriba/2, zc - 1]]);
-                // rampa
-                translate([y0, zf]) rotate(Joy2_Angulo)
-                    offset(r = 1) offset(delta = -1)
-                        translate([Joy2_Labio_R - 1, -Joy2_Placa]) square([Joy2_Rampa - Joy2_Labio_R + 1, Joy2_Placa]);
-            }
-            // Todo lo que asome sobre la cara de apoyo se recorta: la rampa queda plana
+            translate([Joy2_Yc, 0])
+            SobreAgarre(Joy2_Palos, Joy2_Pared, Joy2_Holg, Joy2_Corte, Joy2_Acuerdo)
+                translate([-Joy2_Yc, 0]) {
+                    // columna (un poco más ancha abajo)
+                    polygon([[Joy2_Yc - Joy2_Col_Base/2, Joy2_Top - 3], [Joy2_Yc + Joy2_Col_Base/2, Joy2_Top - 3],
+                             [Joy2_Yc + Joy2_Col_Arriba/2, zc - 1], [Joy2_Yc - Joy2_Col_Arriba/2, zc - 1]]);
+                    // rampa
+                    translate([y0, zf]) rotate(Joy2_Angulo)
+                        offset(r = 1) offset(delta = -1)
+                            translate([Joy2_Labio_R - 1, -Joy2_Placa]) square([Joy2_Rampa - Joy2_Labio_R + 1, Joy2_Placa]);
+                }
+            // Todo lo que asome sobre la cara de apoyo (acuerdos incluidos) se recorta
             translate([y0, zf]) rotate(Joy2_Angulo) translate([-50, 0]) square([Joy2_Rampa + 100, 100]);
-            // Nada puede meterse en el hueco de los palos
-            hull() for (i=[Joy2_Primero : Joy2_Primero + Joy2_Palos - 1])
-                translate([Joy2_Y(i), 0]) circle(r = Joy2_Ri);
-            translate([-Prof, -2*Prof]) square([2*Prof, 2*Prof]);
         }
         // Lengüeta de adelante, curva
         translate([y0, zf]) rotate(Joy2_Angulo) LabioCurvo();
