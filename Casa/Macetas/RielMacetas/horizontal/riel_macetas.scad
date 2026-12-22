@@ -52,8 +52,11 @@ con_pata = true;
 ancho_riel = 14;       // ancho exterior arriba
 profundidad_riel = 5;
 angulo_riel = 60;      // ángulo de los flancos respecto de la cara
-conicidad = 1.5;       // cuánto se angosta de arriba a abajo (traba)
-juego_riel = 0.25;     // juego por lado en la ranura del accesorio
+conicidad = 1.5;       // cuánto se angosta hacia arriba (facilita la entrada)
+juego_riel = 0.3;      // juego por lado, perpendicular a cada cara (boquilla 0,4)
+// Escalón que se quita en la primera capa para compensar la "pata de elefante"
+pie_elefante = 0.4;
+alto_pie_elefante = 0.4;
 pared_bloque = 5;      // material del bloque del accesorio a los costados
 
 /* [Aro portamaceta] */
@@ -90,7 +93,8 @@ frente_abr = S + Dc;                    // cara frontal de la abrazadera
 
 ancho_bloque = ancho_riel + 2*pared_bloque;
 prof_bloque  = profundidad_riel + 4;
-y_bloque     = frente_abr + 0.3;        // cara trasera del bloque
+techo = 2.5;                            // techo de la ranura sobre el riel
+y_bloque     = frente_abr + juego_riel;  // cara trasera del bloque
 frente_bloque = y_bloque + prof_bloque;
 
 // =====================================================================
@@ -110,22 +114,22 @@ module gota_y(d, largo) {
 }
 
 // Perfil de la cola de milano (corte en XY), base en y=0
-module trapecio_riel(ancho_ext, extra = 0, prof_extra = 0) {
-    a_ext  = ancho_ext + 2*extra;
-    a_base = ancho_ext - 2*avance_flanco + 2*extra;
-    p = profundidad_riel + prof_extra;
-    polygon([[-a_base/2, -e], [a_base/2, -e],
-             [a_ext/2, p], [-a_ext/2, p]]);
+module trapecio_riel(ancho_ext, extra = 0) {
+    a_base = ancho_ext - 2*avance_flanco;
+    offset(delta = extra)
+        polygon([[-a_base/2, -e], [a_base/2, -e],
+                 [ancho_ext/2, profundidad_riel], [-ancho_ext/2, profundidad_riel]]);
 }
+function ancho_riel_en(z, alto) = ancho_riel - conicidad * (z + alto/2) / alto;
 
-// Riel macho cónico, corre en Z centrado en z=0, base en y=0
-module riel(alto, extra = 0, sobra_z = 0, prof_extra = 0) {
+// Riel cónico en Z (más angosto arriba), base en y=0, centrado en z=0.
+// Con extra > 0 da la ranura hembra (juego "extra" perpendicular a cada cara).
+module riel(alto, extra = 0, sobra_abajo = 0, sobra_arriba = 0) {
+    z0 = -alto/2 - sobra_abajo;
+    z1 =  alto/2 + sobra_arriba;
     hull() {
-        translate([0, 0, alto/2 + sobra_z - e])
-            linear_extrude(e) trapecio_riel(ancho_riel, extra, prof_extra);
-        translate([0, 0, -alto/2 - sobra_z])
-            linear_extrude(e)
-            trapecio_riel(ancho_riel - conicidad * (1 + 2*sobra_z/alto), extra, prof_extra);
+        translate([0, 0, z0]) linear_extrude(e) trapecio_riel(ancho_riel_en(z0, alto), extra);
+        translate([0, 0, z1 - e]) linear_extrude(e) trapecio_riel(ancho_riel_en(z1, alto), extra);
     }
 }
 
@@ -246,15 +250,17 @@ module abrazadera_trasera() {
 //  (cae desde arriba sobre el riel y se traba por la conicidad)
 // =====================================================================
 module bloque_hembra() {
+    // baja desde arriba sobre el riel y apoya el techo de la ranura en la punta del riel
     difference() {
         translate([-ancho_bloque/2, y_bloque, -Hc/2])
-            cube([ancho_bloque, prof_bloque, Hc]);
+            cube([ancho_bloque, prof_bloque, Hc + techo]);
         translate([0, frente_abr, 0])
-            riel(Hc, extra = juego_riel, sobra_z = 2, prof_extra = 0.4);
-        // chaflán de entrada arriba
-        translate([0, frente_abr, Hc/2 - 1.2])
-            linear_extrude(1.2 + e, scale = 1.15)
-            trapecio_riel(ancho_riel, juego_riel + 0.2, 0.4);
+            riel(Hc, extra = juego_riel, sobra_abajo = 2, sobra_arriba = juego_riel);
+        // boca abocinada abajo
+        translate([0, frente_abr, 0]) hull() {
+            translate([0, 0, -Hc/2 - e]) linear_extrude(e) trapecio_riel(ancho_riel, juego_riel + 0.8);
+            translate([0, 0, -Hc/2 + 1.2]) linear_extrude(e) trapecio_riel(ancho_riel, juego_riel);
+        }
     }
 }
 
@@ -266,7 +272,7 @@ module aro() {
     r_inf = r_sup - alto_aro * tan(angulo_maceta);
     r_ext = r_sup + pared_aro;
     yc = frente_bloque + r_sup + pared_aro - 2;   // centro del aro
-    z0 = Hc/2 - alto_aro;                           // base del aro
+    z0 = Hc/2 + techo - alto_aro;                   // base del aro (al ras del bloque)
     union() {
         bloque_hembra();
         difference() {
@@ -327,11 +333,21 @@ module gancho() {
 // =====================================================================
 //  Disposición para imprimir
 // =====================================================================
-module imp_soporte()            rotate([0, -90, 0]) soporte();                     // cara cerrada abajo
-module imp_abrazadera_frente()  rotate([90, 0, 0]) translate([0, -(S + luz_mitades/2), 0]) abrazadera_frente();
-module imp_abrazadera_trasera() rotate([-90, 0, 0]) translate([0, -(S - luz_mitades/2), 0]) abrazadera_trasera();
-module imp_aro()                translate([0, 0, Hc/2]) aro();
-module imp_gancho()             translate([0, 0, Hc/2]) gancho();
+module pie(alto = alto_pie_elefante) {
+    if (pie_elefante <= 0) children();
+    else difference() {
+        children();
+        translate([0, 0, -1]) linear_extrude(alto + 1) difference() {
+            square(2000, center = true);
+            offset(delta = -pie_elefante) projection(cut = true) translate([0, 0, -alto - 0.05]) children();
+        }
+    }
+}
+module imp_soporte()            pie() rotate([0, -90, 0]) soporte();               // cara cerrada abajo
+module imp_abrazadera_frente()  pie() rotate([90, 0, 0]) translate([0, -(S + luz_mitades/2), 0]) abrazadera_frente();
+module imp_abrazadera_trasera() pie() rotate([-90, 0, 0]) translate([0, -(S - luz_mitades/2), 0]) abrazadera_trasera();
+module imp_aro()                pie() translate([0, 0, Hc/2]) aro();
+module imp_gancho()             pie() translate([0, 0, Hc/2]) gancho();
 
 module palo(largo) {
     color("BurlyWood") translate([0, S, 0]) rotate([0, 90, 0]) cylinder(d = diametro_palo, h = largo);
