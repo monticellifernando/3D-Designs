@@ -180,7 +180,7 @@ Joy2_Palos      = 2;     // Cuántos palos abraza
 Joy2_Primero    = 2;     // Índice del primer palo (0 = el de adelante)
 Joy2_Pared      = 1.6;   // Pared del clip: tiene que entrar en la luz entre palos (EntrePalos)
 Joy2_Holg       = 0.3;   // Juego radial alrededor del palo
-Joy2_Corte      = -4;    // Z donde termina el clip (más negativo = agarra más fuerte)
+Joy2_Corte      = D_Palo/2 - D_Palo/1.2; // Z donde termina el clip (-8, como AgarreClip): pasa los 180° y cierra para el click
 Joy2_Ancho      = 30;    // Ancho (X): tiene que entrar entre las empuñaduras
 Joy2_Angulo     = 30;    // Inclinación de la rampa respecto de la horizontal
 Joy2_Rampa      = 45;    // Largo de la rampa
@@ -189,12 +189,9 @@ Joy2_Placa      = 4;     // Espesor de la rampa
 Joy2_Col_Base   = 18;    // Ancho (Y) de la columna abajo
 Joy2_Col_Arriba = 10;    // Ancho (Y) de la columna arriba
 Joy2_Acuerdo    = 6;     // Radio de los acuerdos columna-base y columna-rampa
-Joy2_Labio_Del  = 8;     // Lengüeta de abajo/adelante (alto, perpendicular a la rampa)
-Joy2_Labio_Tra  = 5;     // Lengüeta de arriba/atrás (0 = sin lengüeta)
-Joy2_Labio_Esp  = 3;     // Espesor de las lengüetas
-// La luz libre entre lengüetas es Joy2_Rampa - 2*Joy2_Labio_Esp:
-// tiene que ser apenas más que lo que mide la panza del joystick entre
-// esos dos puntos de apoyo.
+Joy2_Labio_R    = 12;    // Radio interior de la lengüeta de adelante (cuarto de círculo)
+Joy2_Labio_Esp  = 3;     // Espesor de la lengüeta
+// La rampa útil va desde la lengüeta hasta la punta de atrás (Joy2_Rampa).
 
 function Joy2_Y(i) = -Prof/2 + (D_Palo + EntrePalos)*(i + 1/2);
 Joy2_Yc  = (Joy2_Y(Joy2_Primero) + Joy2_Y(Joy2_Primero + Joy2_Palos - 1))/2;
@@ -211,6 +208,16 @@ module PerfilClipPalos(){
     }
 }
 
+// Lengüeta en cuarto de círculo (coordenadas de la rampa: u a lo largo, v hacia arriba)
+module LabioCurvo(){
+    R = Joy2_Labio_R; t = Joy2_Labio_Esp;
+    translate([R, R]) intersection(){
+        difference(){ circle(r = R + t); circle(r = R); }
+        translate([-(R + t), -(R + t) - 0.01]) square(R + t + 0.01);
+    }
+    translate([-t/2, R]) circle(d = t);          // punta redondeada
+}
+
 module PerfilJoystickDiagonal(){
     run  = Joy2_Rampa*cos(Joy2_Angulo);
     rise = Joy2_Rampa*sin(Joy2_Angulo);
@@ -220,28 +227,28 @@ module PerfilJoystickDiagonal(){
     union(){
         PerfilClipPalos();
         difference(){
-        offset(r = -Joy2_Acuerdo) offset(delta = Joy2_Acuerdo)   // acuerdos en las uniones
-        union(){
-            // tapa del clip
-            translate([Joy2_Y(Joy2_Primero), Joy2_Top - 3])
-                square([Joy2_Y(Joy2_Primero + Joy2_Palos - 1) - Joy2_Y(Joy2_Primero), 3]);
-            // columna (un poco más ancha abajo)
-            polygon([[Joy2_Yc - Joy2_Col_Base/2, Joy2_Top - 3], [Joy2_Yc + Joy2_Col_Base/2, Joy2_Top - 3],
-                     [Joy2_Yc + Joy2_Col_Arriba/2, zc - 1], [Joy2_Yc - Joy2_Col_Arriba/2, zc - 1]]);
-            // rampa + lengüetas, en coordenadas de la rampa
-            translate([y0, zf]) rotate(Joy2_Angulo)
-                offset(r = 1) offset(delta = -1) {
-                    translate([0, -Joy2_Placa]) square([Joy2_Rampa, Joy2_Placa]);
-                    translate([0, -Joy2_Placa]) square([Joy2_Labio_Esp, Joy2_Labio_Del + Joy2_Placa]);
-                    if (Joy2_Labio_Tra > 0)
-                        translate([Joy2_Rampa - Joy2_Labio_Esp, -Joy2_Placa])
-                            square([Joy2_Labio_Esp, Joy2_Labio_Tra + Joy2_Placa]);
-                }
+            offset(r = -Joy2_Acuerdo) offset(delta = Joy2_Acuerdo)   // acuerdos en las uniones
+            union(){
+                // tapa del clip
+                translate([Joy2_Y(Joy2_Primero), Joy2_Top - 3])
+                    square([Joy2_Y(Joy2_Primero + Joy2_Palos - 1) - Joy2_Y(Joy2_Primero), 3]);
+                // columna (un poco más ancha abajo)
+                polygon([[Joy2_Yc - Joy2_Col_Base/2, Joy2_Top - 3], [Joy2_Yc + Joy2_Col_Base/2, Joy2_Top - 3],
+                         [Joy2_Yc + Joy2_Col_Arriba/2, zc - 1], [Joy2_Yc - Joy2_Col_Arriba/2, zc - 1]]);
+                // rampa
+                translate([y0, zf]) rotate(Joy2_Angulo)
+                    offset(r = 1) offset(delta = -1)
+                        translate([Joy2_Labio_R - 1, -Joy2_Placa]) square([Joy2_Rampa - Joy2_Labio_R + 1, Joy2_Placa]);
+            }
+            // Todo lo que asome sobre la cara de apoyo se recorta: la rampa queda plana
+            translate([y0, zf]) rotate(Joy2_Angulo) translate([-50, 0]) square([Joy2_Rampa + 100, 100]);
+            // Nada puede meterse en el hueco de los palos
+            hull() for (i=[Joy2_Primero : Joy2_Primero + Joy2_Palos - 1])
+                translate([Joy2_Y(i), 0]) circle(r = Joy2_Ri);
+            translate([-Prof, -2*Prof]) square([2*Prof, 2*Prof]);
         }
-        // Todo lo que asome sobre la cara de apoyo se recorta: la rampa queda plana
-        translate([y0, zf]) rotate(Joy2_Angulo)
-            translate([Joy2_Labio_Esp, 0]) square([Joy2_Rampa - 2*Joy2_Labio_Esp, 100]);
-        }
+        // Lengüeta de adelante, curva
+        translate([y0, zf]) rotate(Joy2_Angulo) LabioCurvo();
     }
 }
 module SoporteJoystickDiagonal(){ Extruir(Joy2_Ancho) PerfilJoystickDiagonal(); }
